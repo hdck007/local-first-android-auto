@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Needle</string>
+    <string name="a11y_description">Lets Needle read the screen and tap, type, scroll and swipe for you when you give it a command. Everything runs on this phone.</string>
+</resources>

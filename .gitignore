@@ -1,0 +1,16 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+app/src/main/assets/needle/model/*.cact
+.jdk/
+.kotlin/
+# Models and third-party binaries: fetched separately (size and licences; see README)
+app/src/main/assets/sherpa/
+app/libs/*.aar
+native/cactus/libcactus.a
+native/cactus/cactus.h
+app/src/main/jniLibs/
+*.apk
+build-bench/*.mp4
