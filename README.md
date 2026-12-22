@@ -13,7 +13,7 @@ shortcut it takes is opening an app by name.
 
 ## 🎬 Demo
 
-https://github.com/hdck007/local-first-android-auto/raw/main/docs/demo.mp4
+https://github.com/user-attachments/assets/209d4f17-7fad-42bc-a2b8-d212d2248169
 
 [▶️ Watch the demo (52 s)](docs/demo.mp4): open Chrome → search for cute cats →
 tap the first link → scroll down → "again again" (scrolls twice) → go back →
