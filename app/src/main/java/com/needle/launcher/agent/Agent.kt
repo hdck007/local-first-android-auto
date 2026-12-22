@@ -241,7 +241,10 @@ object Agent {
             }
 
             if (call.name == Tools.CLICK && Prefs.confirmIrreversible(ctx)) {
-                val label = before.find(call.arg("target"))?.element?.label ?: call.arg("target")
+                // Resolve once: the tap uses exactly the thing this check looked at.
+                val spot = svc?.let { locate(it, call.arg("target")) }
+                checked = call.arg("target") to spot
+                val label = spot?.label ?: call.arg("target")
                 if (irreversible.containsMatchIn(label) && !askConfirm(ui, "Tap \"$label\"?")) {
                     log(ctx, step, call, "declined")
                     return ui.done(false, "Stopped before tapping \"$label\".")
@@ -623,9 +626,13 @@ object Agent {
         return null
     }
 
+    /** Target -> what the confirmation resolved it to, for the click right after. */
+    @Volatile private var checked: Pair<String, Spot?>? = null
+
     private fun click(svc: AgentService, target: String): Result {
         val before = svc.screen()
-        val spot = locate(svc, target) ?: return Result(false, "Couldn't find \"$target\" on screen.", "target_missing")
+        val pre = checked?.takeIf { it.first == target }; checked = null
+        val spot = (if (pre != null) pre.second else locate(svc, target)) ?: return Result(false, "Couldn't find \"$target\" on screen.", "target_missing")
         val ok = spot.element?.let { svc.click(it) } ?: svc.tap(spot.x, spot.y)
         if (!ok) return Result(false, "Tapping \"${spot.label}\" failed.", "action_failed")
         svc.waitForIdle()
