@@ -228,6 +228,11 @@ class Overlay(private val svc: AgentService) {
         }
     }
 
+    private val tags = NameTags(svc, wm)
+
+    /** The screen changed: names, if shown, follow it. Any thread. */
+    fun screenChanged(s: com.needle.launcher.a11y.Screen) = main.post { if (tags.shown) tags.show(s) }
+
     /** While Needle touches the screen under the bar or panel, they let touches through. Main thread. */
     fun passThrough(on: Boolean) {
         val f = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
@@ -414,6 +419,10 @@ class Overlay(private val svc: AgentService) {
             }
             return
         }
+        NAMES.matchEntire(said)?.let { m ->
+            if (m.groupValues[1] in setOf("show", "turn on")) tags.show(svc.screen()) else tags.hide()
+            flash(true, said); return
+        }
         PANEL.matchEntire(said)?.let { m ->
             val on = m.groupValues[1] in setOf("show", "turn on")
             if (m.groupValues[2].startsWith("action")) Prefs.setShowActions(svc, on) else Prefs.setShowDebug(svc, on)
@@ -521,6 +530,7 @@ class Overlay(private val svc: AgentService) {
         const val WATCHDOG_MS = 5_000L
         val YES = Regex("^(yes|yeah|yep|yup|confirm|do it|ok|okay|sure|send it|go ahead)\\b")
         val STOP = Regex("^(stop|cancel|stop it|stop that|cancel that|cancel all|clear queue|clear the queue|never mind|nevermind)$")
+        val NAMES = Regex("^(show|hide|turn on|turn off|remove|clear)\\s+(?:the\\s+|all\\s+(?:the\\s+)?)?(?:names|labels|numbers|tags|icon names|button names)$")
         val PANEL = Regex("^(show|hide|turn on|turn off)\\s+(?:the\\s+)?(debug|actions?|log|logs)(?:\\s+bar)?$")
         val NO = Regex("^(no|nope|cancel|stop|don t|dont|wait)\\b")
     }

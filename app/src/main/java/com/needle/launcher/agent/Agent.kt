@@ -121,6 +121,40 @@ object Agent {
      * command at all? Background talk ("i am going to the market", a TV)
      * fails here and is dropped without touching the UI or the model.
      */
+    /** "five five five one two" -> "55512", "twenty five" -> "25": speech gives number words, fields want digits.
+     *  Only when every word is a number, so "type one more thing" stays text. */
+    internal fun spokenDigits(text: String): String {
+        val words = text.trim().lowercase().replace("-", " ").split(Regex("\\s+")).filter { it.isNotEmpty() && it != "and" }
+        if (words.isEmpty()) return text
+        val ones = TAG_WORDS.take(20)
+        val tens = listOf("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+        val out = StringBuilder()
+        var i = 0
+        while (i < words.size) {
+            val w = words[i]
+            when {
+                w.all { it.isDigit() } -> out.append(w)
+                w == "oh" || w == "o" -> out.append('0')
+                w in ones -> out.append(ones.indexOf(w))
+                w in tens -> {
+                    val t = (tens.indexOf(w) + 2) * 10
+                    val next = words.getOrNull(i + 1)?.let { ones.indexOf(it) }?.takeIf { it in 1..9 }
+                    if (next != null) { out.append(t + next); i++ } else out.append(t)
+                }
+                w == "hundred" && out.isNotEmpty() -> out.append("00")
+                w == "double" || w == "triple" -> {
+                    val d = words.getOrNull(i + 1)?.let { n -> n.toIntOrNull()?.takeIf { it < 10 } ?: (if (n == "oh" || n == "o") 0 else ones.indexOf(n).takeIf { it in 0..9 }) } ?: return text
+                    repeat(if (w == "double") 2 else 3) { out.append(d) }; i++
+                }
+                else -> return text
+            }
+            i++
+        }
+        return out.toString()
+    }
+
+    private val TAG_WORDS = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+        "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty")
     private val ONLY_REPEATS = Regex("^(?:(?:more|again|and|please|one|time|keep|going)\\s*)+$")
     private val REPEAT_WORDS = Regex("\\b(again|more|repeat|twice|once|times|keep going)\\b")
     private val QUESTION = Regex("^(?:(?:can|could) you |please )?(?:is there|are there|do (?:we|you|i) (?:have|see)|(?:can|could) (?:you|i|we) see|see |where(?: is| s|s| are)|what(?: is| s|s) (?:on|this|here)|what (?:do|can) you see|what am i looking at|describe|read (?:the|this) (?:screen|page))")
@@ -251,6 +285,13 @@ object Agent {
             .replace(Regex("^(a|an|any|the|some|my)\\s+"), "").trim()
         if (q.isEmpty()) return Result(false, "Look for what?", "no_target")
         val words = q.split(' ').filter { it.length > 1 }
+        // Asking for the box itself ("a search bar", "a text field"): any input on screen is it.
+        if (Regex("^(?:search|address|url|text|input|type|message|chat)?\\s*(?:bar|box|field|input)$").matches(q))
+            (screen.input() ?: screen.elements.firstOrNull { it.clickable && Regex("^search\\b").containsMatchIn(Fuzzy.normalize(it.label)) })?.let { box ->
+                ui.highlight(box.bounds)
+                val what = box.label.ifBlank { box.text }.ifBlank { "text box" }
+                return answered(ui, "Yes — “${short(what, 60)}” ${whereOn(svc, box.bounds)}.")
+            }
         // What's typed in a box, and the query chip, are not "on the screen".
         val content = screen.elements.filter { !it.editable && !it.label.trimEnd().endsWith("×") }
         val byText = content.filter { e ->
@@ -555,7 +596,25 @@ object Agent {
         }
         // Look only, never act: no opening menus, no scrolling. If it isn't on
         // screen, say so; the user guides ("open the menu", "scroll down").
+        // "tap 3" while the names are shown: the thing tagged #3.
+        Regex("^(?:number\\s+|#\\s*)?(\\d{1,3}|[a-z]+)$").matchEntire(Fuzzy.normalize(target))?.let { m ->
+            val n = m.groupValues[1].toIntOrNull() ?: TAG_WORDS.indexOf(m.groupValues[1]).takeIf { it > 0 }
+            n?.let { com.needle.launcher.ui.NameTags.numbered[it] }?.let { r ->
+                return Spot("#$n", r.exactCenterX(), r.exactCenterY(), null, "tag")
+            }
+        }
         val screen = svc.screen()
+        // A bare number ("5", "five") is a key or date named that number, never a phone number or
+        // price that happens to contain the digit.
+        Regex("^(?:number\\s+)?(\\d{1,4}|[a-z]+)$").matchEntire(Fuzzy.normalize(target))?.let { m ->
+            val n = m.groupValues[1].toIntOrNull() ?: TAG_WORDS.indexOf(m.groupValues[1]).takeIf { it >= 0 } ?: return@let
+            // Keys are named "5", "5,JKL" or, on some phones, "five J K L".
+            val word = TAG_WORDS.getOrNull(n)?.let { "|$it" } ?: ""
+            val key = Regex("^\\s*(?:$n$word)(?:\\b|$)(?![.:/\\d])", RegexOption.IGNORE_CASE)
+            val hit = screen.elements.filter { it.clickable && key.containsMatchIn(it.label.substringBefore(" · ")) && it.label.substringBefore(" · ").length <= 16 }
+                .minByOrNull { it.label.length } ?: return null
+            return Spot(hit.label, hit.bounds.exactCenterX(), hit.bounds.exactCenterY(), hit, "tree")
+        }
         screen.find(target)?.let { return Spot(it.element.label, it.element.bounds.exactCenterX(), it.element.bounds.exactCenterY(), it.element, "tree") }
         // A known icon: straight to the zoom pass (a full-screen look never sees icons; each pass costs ~0.5–2 s).
         if (!com.needle.launcher.vision.Vision.isIcon(target))
@@ -591,7 +650,8 @@ object Agent {
         return Result(true, "Cleared.", "ok")
     }
 
-    private fun type(svc: AgentService, text: String, before: Screen): Result {
+    private fun type(svc: AgentService, said: String, before: Screen): Result {
+        val text = spokenDigits(said)
         val field = before.input() ?: return Result(false, "No text field on screen.", "no_input")
         if (!svc.type(field, text)) {
             // Web pages often refuse typed text until the box has been tapped.

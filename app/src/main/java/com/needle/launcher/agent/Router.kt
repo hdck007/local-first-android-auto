@@ -113,7 +113,7 @@ class RuleRouter : Router {
     // "more more more", "again and again", "more, more": one repeat per word.
     private val repeatRun = Regex("^(?:please\\s+)?(?:more|again|keep going)(?:[\\s,]+(?:and\\s+)?(?:more|again|keep going))+(?:\\s+please)?$", i)
     private val repeat = Regex("^(?:(?:do\\s+(?:it|that|this)\\s+)?again|(?:one\\s+)?more(?:\\s+(?:time|times|please))?|once more|repeat(?:\\s+(?:it|that|this|the last one))?|keep going|same again|one more time|twice|thrice|(?:\\d|one|two|three|four|five)\\s+(?:more\\s+)?times|(?:again\\s+)?(?:and\\s+)?again(?:\\s+please)?)$", i)
-    private val submit = Regex("^(?:(?:press|hit|tap)\\s+(?:the\\s+)?(?:enter|go|return|search)(?:\\s+(?:key|button))?|submit(?: it)?|enter|go|search it|search that)$", i)
+    private val submit = Regex("^(?:(?:press|hit|tap)\\s+(?:the\\s+)?(?:enter|go|return)(?:\\s+(?:key|button))?|(?:press|hit)\\s+(?:the\\s+)?search(?:\\s+(?:key|button))?|tap\\s+(?:the\\s+)?search\\s+(?:key|button)|submit(?: it)?|enter|go|search it|search that)$", i)
     private val clearText = Regex("^(?:clear|erase|wipe|empty|delete|remove)(?:\\s+(?:it|this|that|all|everything|all the text|the text|text|the search(?: bar| box| field)?|search(?: bar| box)?|the field|field|the box|the query|query))?$", i)
     private val closeCurrent = Regex("^(?:close|quit|exit|kill|dismiss)(?:\\s+(?:this|the|current|it))?(?:\\s+app)?$", i)
     private val closeNamed = Regex("^(?:close|quit|exit|kill|force stop|force close)\\s+(?:the\\s+)?(.+?)(?:\\s+app)?$", i)

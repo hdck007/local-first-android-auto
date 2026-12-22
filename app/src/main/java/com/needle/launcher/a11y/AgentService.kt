@@ -69,6 +69,7 @@ class AgentService : AccessibilityService() {
     private val prewarmThread = android.os.HandlerThread("needle-prewarm").apply { start() }
     private val prewarmHandler = android.os.Handler(prewarmThread.looper)
     private val prewarm = Runnable {
+        runCatching { overlay?.screenChanged(screen()) }
         if (com.needle.launcher.agent.Agent.running) return@Runnable
         runCatching {
             val s = screen()

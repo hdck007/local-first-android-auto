@@ -37,16 +37,19 @@ Java_com_needle_launcher_engine_NeedleNative_load(JNIEnv *env, jclass cls, jstri
     fseek(f, 0, SEEK_END);
     long n = ftell(f);
     if (n <= 0) { fclose(f); return -1005; }
-    /* Map the weights from the file instead of copying them onto the heap:
-       clean file pages the kernel can drop and re-read under memory pressure,
-       rather than private memory that can only be freed by killing the app.
-       Private + writable = copy-on-write, in case the engine touches them. */
-    unsigned char *buf = (unsigned char *) mmap(NULL, (size_t) n, PROT_READ | PROT_WRITE, MAP_PRIVATE, fileno(f), 0);
+    fseek(f, 0, SEEK_SET);
+    /* Weights go on the heap, not mmap: under memory pressure the kernel drops
+       clean file pages first, and an mmap'd model is then re-read from flash on
+       every decision (measured: 5-58 s per decision on a 2 GB emulator, against
+       0.1-0.4 s from the heap). Latency comes first. */
+    unsigned char *buf = (unsigned char *) malloc((size_t) n);
+    if (!buf) { fclose(f); return -1002; }
+    size_t got = fread(buf, 1, (size_t) n, f);
     fclose(f);
-    if (buf == MAP_FAILED) return -1002;
+    if ((long) got != n) { free(buf); return -1003; }
     if (threads > 0) cactus_set_threads(threads);
     int rc = cactus_load(buf, (unsigned long long) n);
-    if (rc < 0) { munmap(buf, (size_t) n); return rc; }
+    if (rc < 0) { free(buf); return rc; }
     g_weights[g_loaded++] = buf;
     return cactus_models();
 }

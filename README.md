@@ -9,6 +9,18 @@ child — "open chrome", "search for weather in london", "tap the first link",
 "scroll down", "again" — and it does exactly one simple thing for each. The only
 shortcut it takes is opening an app by name.
 
+## Demo
+
+https://github.com/hdck007/local-first-android-auto/raw/main/docs/demo.mp4
+
+[▶ Watch the demo (52 s)](docs/demo.mp4): open Chrome → search for cute cats →
+tap the first link → scroll down → "again again" (scrolls twice) → go back →
+"is there a search bar" → "open settings and tap display" (two steps) → go home.
+Recorded on the Android emulator at 1.5× speed. For a clean recording the commands
+were sent as text through the debug receiver; everything after hearing (Needle's
+decision, finding the target, the tap) is the same as when spoken. The green
+panel lists each command, and the dark one shows the live trace.
+
 ## What it does
 
 - **Always listening** (on-device streaming speech recognition). A floating bar shows

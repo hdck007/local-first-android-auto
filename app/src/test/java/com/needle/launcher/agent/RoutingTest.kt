@@ -88,6 +88,15 @@ class RuleRouterTest {
         assertTrue(Agent.looksLikeCommand("keep going keep going keep going"))
     }
 
+    @Test fun spokenNumbersTypeAsDigits() {
+        assertEquals("55512", Agent.spokenDigits("five five five one two"))
+        assertEquals("25", Agent.spokenDigits("twenty five"))
+        assertEquals("9800", Agent.spokenDigits("nine eight double oh"))
+        assertEquals("42", Agent.spokenDigits("42"))
+        assertEquals("one more thing", Agent.spokenDigits("one more thing"))
+        assertEquals("hello", Agent.spokenDigits("hello"))
+    }
+
     @Test fun repeatCountsEveryWord() {
         assertEquals(3, Agent.repeatCount("1", "again again again"))
         assertEquals(3, Agent.repeatCount("1", "keep going keep going keep going"))
