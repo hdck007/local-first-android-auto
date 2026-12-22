@@ -242,12 +242,18 @@ object Agent {
 
             if (call.name == Tools.CLICK && Prefs.confirmIrreversible(ctx)) {
                 // Resolve once: the tap uses exactly the thing this check looked at.
-                val spot = svc?.let { locate(it, call.arg("target")) }
-                checked = call.arg("target") to spot
-                val label = spot?.label ?: call.arg("target")
-                if (irreversible.containsMatchIn(label) && !askConfirm(ui, "Tap \"$label\"?")) {
+                val target = call.arg("target")
+                val spot = svc?.let { locate(it, target) }
+                val label = spot?.label ?: target
+                checked = null
+                // Either what was said or what was found can be the risky one ("tap send" may resolve to "#3").
+                if (irreversible.containsMatchIn(label) || irreversible.containsMatchIn(target)) {
+                    val ask = if (label == target) "Tap \"$label\"?" else "Tap \"$label\" (you said \"$target\")?"
+                    if (askConfirm(ui, ask)) checked = Checked(target, spot, svc?.screen()?.signature)
+                    else {
                     log(ctx, step, call, "declined")
                     return ui.done(false, "Stopped before tapping \"$label\".")
+                    }
                 }
             }
 
@@ -614,8 +620,9 @@ object Agent {
             // Keys are named "5", "5,JKL" or, on some phones, "five J K L".
             val word = TAG_WORDS.getOrNull(n)?.let { "|$it" } ?: ""
             val key = Regex("^\\s*(?:$n$word)(?:\\b|$)(?![.:/\\d])", RegexOption.IGNORE_CASE)
-            val hit = screen.elements.filter { it.clickable && key.containsMatchIn(it.label.substringBefore(" · ")) && it.label.substringBefore(" · ").length <= 16 }
-                .minByOrNull { it.label.length } ?: return null
+            fun name(e: com.needle.launcher.a11y.UiElement) = e.label.substringBefore(" · ").ifBlank { e.text }.trim()
+            val hit = screen.elements.filter { it.clickable && name(it).length <= 16 && key.containsMatchIn(name(it)) }
+                .minByOrNull { name(it).length } ?: return null
             return Spot(hit.label, hit.bounds.exactCenterX(), hit.bounds.exactCenterY(), hit, "tree")
         }
         screen.find(target)?.let { return Spot(it.element.label, it.element.bounds.exactCenterX(), it.element.bounds.exactCenterY(), it.element, "tree") }
@@ -626,13 +633,23 @@ object Agent {
         return null
     }
 
-    /** Target -> what the confirmation resolved it to, for the click right after. */
-    @Volatile private var checked: Pair<String, Spot?>? = null
+    /** What the user confirmed, on which screen: the click right after taps only that. */
+    private class Checked(val target: String, val spot: Spot?, val signature: Int?)
+    @Volatile private var checked: Checked? = null
 
     private fun click(svc: AgentService, target: String): Result {
         val before = svc.screen()
-        val pre = checked?.takeIf { it.first == target }; checked = null
-        val spot = (if (pre != null) pre.second else locate(svc, target)) ?: return Result(false, "Couldn't find \"$target\" on screen.", "target_missing")
+        val pre = checked?.takeIf { it.target == target }; checked = null
+        val spot = when {
+            pre == null -> locate(svc, target)
+            // Same screen as when confirmed: tap exactly what was confirmed.
+            before.signature == pre.signature -> pre.spot
+            // The screen moved under the question: only the same thing, near the same place.
+            else -> locate(svc, target)?.takeIf { now ->
+                val was = pre.spot ?: return@takeIf false
+                now.label == was.label && kotlin.math.abs(now.x - was.x) < 48 && kotlin.math.abs(now.y - was.y) < 48
+            } ?: return Result(false, "The screen changed after you confirmed; not tapping.", "stale_confirm")
+        } ?: return Result(false, "Couldn't find \"$target\" on screen.", "target_missing")
         val ok = spot.element?.let { svc.click(it) } ?: svc.tap(spot.x, spot.y)
         if (!ok) return Result(false, "Tapping \"${spot.label}\" failed.", "action_failed")
         svc.waitForIdle()

@@ -368,7 +368,8 @@ object ScreenReader {
             val scrollable = n.isScrollable
             if (clickable || editable || scrollable) {
                 val label = labelOf(n, deep = clickable && !editable)
-                if (label.length > 1 || editable || scrollable) {
+                // One-character names count when they are a key: "7" on a calculator, "A" on a keyboard.
+                if (label.length > 1 || label.singleOrNull()?.isLetterOrDigit() == true || editable || scrollable) {
                     val r = Rect().also { n.getBoundsInScreen(it) }
                     if (r.width() > 0 && r.height() > 0) {
                         out += UiElement(
